@@ -3,16 +3,20 @@ import argparse
 import json
 
 from dotenv import load_dotenv
-from openai import OpenAI
+from openai import OpenAI, BadRequestError
 from prompts import *
 from call_function import *
 
 def call_model(args, messages, client):
-    response = client.chat.completions.create(
-        model="openrouter/free",
-        messages=messages,
-        tools=available_functions,
-    )
+    try:
+        response = client.chat.completions.create(
+            model="openrouter/free",
+            messages=messages,
+            tools=available_functions,
+        )
+    except BadRequestError as e:
+        print(f"API request failed: {e}")
+        return True
 
     if response.usage is None:
         raise RuntimeError("response.usage is None")
@@ -27,7 +31,7 @@ def call_model(args, messages, client):
 
     #print(message.content)
 
-    if message.tool_calls == None or len(message.tool_calls) == 0:
+    if not message.tool_calls:
         print(message.content)
         return True
     else:
@@ -70,10 +74,11 @@ def main():
     max_loops = 20
 
     for i in range(max_loops):
-        #print("it # " + str(i))
-        #print(messages)
+        print("it # " + str(i))
+        print(messages)
 
         if(call_model(args, messages, client)):
+            print("Received response that model is finished. BREAKing loop.")
             break
 
         if i == max_loops-1:
